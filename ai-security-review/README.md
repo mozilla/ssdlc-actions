@@ -33,31 +33,39 @@ First check the [trust assumptions](#trust-assumptions-where-it-can-be-used). On
    | `id-token: write` | the Anthropic Workload Identity Federation token exchange |
    | `pull-requests: write` | the gate (PR files, comments, labels) and the inline review comments |
 
-2. **Trigger on `pull_request`** with the types `opened`, `reopened`, `ready_for_review` and `labeled`. Do not add `synchronize`: the gate does not skip it, so every push would start a new review. In the combined workflow, zizmor and Semgrep run on the same events, so they are not run on every push either.
-3. **Define the Actions variables** `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID`, at repository or organization level. No secret is needed.
+2. **Trigger on `pull_request`** with the right types. Listing `types` replaces GitHub's defaults (`opened`, `synchronize`, `reopened`), so list every type you need.
+   - **Combined:** `opened`, `synchronize`, `reopened`, `ready_for_review` and `labeled`. Keep `synchronize` so zizmor and Semgrep scan every push to a PR. The combined workflow's `if` on the AI job skips the AI review on pushes and on drafts when they are opened (see [When does a review run?](#when-does-a-review-run)).
+   - **Standalone:** `opened`, `reopened`, `ready_for_review` and `labeled`. Do not add `synchronize`: the gate does not skip it, so every push would start a new review.
+3. **Make the Actions variables available** to the repository: `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID`. No secret is needed. They are set as organization variables with access limited to selected repositories, so onboarding a repository means adding it to that list. A reusable workflow reads `vars` from the calling repository, so variables defined only in this repository are not enough. Without them, the AI review fails at the Anthropic token exchange, while zizmor and Semgrep still run.
 4. **Create two labels** in the repository: `ai-review` (requests a new review) and `skip-ai-review` (opts a PR out). For example: `gh label create ai-review --color 0E8A16 --description "Request an AI security review"` and `gh label create skip-ai-review --color D93F0B --description "Skip the AI security review"`.
 5. **Add the caller workflow** to `.github/workflows/` in your repository.
    - Standalone: copy [`workflow-templates/ai-security-review.yml`](../workflow-templates/ai-security-review.yml), and replace its `uses:` reference with a commit SHA of this repository.
-   - Combined: call the combined workflow, as in this example. The [`workflow-templates/ssdlc-actions-private-repo.yml`](../workflow-templates/ssdlc-actions-private-repo.yml) template does not include the permissions and trigger types above yet, so add them if you start from it.
+   - Combined: copy [`workflow-templates/ssdlc-actions-private-repo.yml`](../workflow-templates/ssdlc-actions-private-repo.yml). It already has the permissions and trigger types above:
 
    ```yaml
    on:
+     push:
+       branches: ["main"]
      pull_request:
-       types: [opened, reopened, ready_for_review, labeled]
+       branches: ["main"]
+       types: [opened, synchronize, reopened, ready_for_review, labeled]
 
    permissions: {}
 
    jobs:
      code-security-analysis:
-       # Only the rescan label starts a run; any other label is ignored.
+       # Optional: do not start a run for labels other than `ai-review`. Without
+       # it, any other label reruns zizmor and Semgrep (the AI review still skips).
        if: github.event.action != 'labeled' || github.event.label.name == 'ai-review'
        permissions:
          contents: read
-         actions: read
-         id-token: write
-         pull-requests: write
+         actions: read # zizmor
+         id-token: write # Anthropic Workload Identity Federation (OIDC)
+         pull-requests: write # gate comments and inline review comments
        uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@<commit-sha> # <ref>
    ```
+
+   The caller's `if` applies to the whole called workflow, so it can only start or skip all three jobs together. The AI-only rules (skip pushes and drafts on open) live on the AI job inside the combined workflow, so do not move them to the caller.
 
 6. **Pin the `uses:` reference to a full commit SHA.** zizmor fails unpinned references under the usual hash-pinning policy.
 
@@ -74,7 +82,7 @@ sequenceDiagram
     participant Fork as mozilla/claude-code-security-review<br/>(fork of the review action)
     participant Anthropic as Anthropic API
 
-    Repo->>SSDLC: PR opened, or ai-review label added
+    Repo->>SSDLC: PR opened, reopened or ready for review, or ai-review label added
     SSDLC->>GH: List changed files and labels
     GH-->>SSDLC: Files and labels
     Note over SSDLC: Gate applies the policy rules: scan or skip
@@ -95,7 +103,21 @@ The GitHub token is exchanged once per job, because Anthropic accepts each one o
 
 A review runs when a PR is opened, reopened or marked ready for review. Pushing more commits does **not** start another one. To request a new review, add the `ai-review` label to the PR. The gate removes the label so it can be applied again, and deletes the earlier inline findings when a new review will run. The label only re-runs the gate, so the rules below still apply. This requires the `ai-review` label to be created in each repository. Any other label is ignored by the gate.
 
-When the review is called through the combined workflow, adding `ai-review` also re-runs zizmor and Semgrep, because they are part of the same workflow run.
+Through the combined workflow, the AI job has its own `if`, so the AI review and the other two jobs start on different events:
+
+| Event | zizmor and Semgrep | AI review |
+|---|---|---|
+| PR opened or reopened (not a draft) | run | runs |
+| Draft PR opened or reopened | run | skipped |
+| Draft marked ready for review | run | runs |
+| Push to a PR (`synchronize`) | run | skipped |
+| `ai-review` label added (also on a draft) | run | runs |
+| Other label added | nothing starts (with the caller's optional `if`) | skipped |
+| Push to `main` | run | skipped |
+
+A draft is reviewed once, when it is marked ready, instead of on open and again on ready. Add `ai-review` to a draft for early feedback. Adding `ai-review` also re-runs zizmor and Semgrep, because they are part of the same workflow run.
+
+Through the standalone workflow, the AI review runs on every event the caller sends, including drafts when they are opened, and the gate rules below decide.
 
 The central rules live in [`policy/default.yml`](policy/default.yml). They are applied in this order:
 
