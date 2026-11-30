@@ -5,10 +5,10 @@ on:
     branches: ["main"] # TODO: update to use the default branch
   pull_request:
     branches: ["main"] # TODO: update to use the default branch
-    # zizmor, Semgrep and the AI security review run on each of these events,
-    # including every push to a PR (`synchronize`). Add the `ai-review` label to
-    # request a new AI review, or `skip-ai-review` to opt a PR out. Create both
-    # labels in your repository.
+    # Keep `synchronize` so zizmor and Semgrep scan every push to a PR. The AI
+    # security review runs only when a PR is opened, reopened or marked ready for
+    # review, or when the `ai-review` label is added. Add `skip-ai-review` to opt
+    # a PR out. Create both labels in your repository.
     types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions: {}
