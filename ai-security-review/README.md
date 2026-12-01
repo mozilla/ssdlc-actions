@@ -62,12 +62,14 @@ First check the [trust assumptions](#trust-assumptions-where-it-can-be-used). On
          actions: read # zizmor
          id-token: write # Anthropic Workload Identity Federation (OIDC)
          pull-requests: write # gate comments and inline review comments
-       uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@<commit-sha> # <ref>
+       uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@v1.4 # latest release
    ```
 
    The caller's `if` applies to the whole called workflow, so it can only start or skip all three jobs together. The AI-only rules (skip pushes and drafts on open) live on the AI job inside the combined workflow, so do not move them to the caller.
 
-6. **Pin the `uses:` reference to a full commit SHA.** zizmor fails unpinned references under the usual hash-pinning policy.
+6. **Reference the latest release tag** (for example `@v1.4`), not a commit SHA or `main`. Every merge to `main` in this repository is released as a new tag, and Dependabot (`github-actions` ecosystem) opens a PR in your repository to bump it. If your repository uses a GitHub Actions lockfile (`actions.lock`), run `gh actions-lock` after adding the caller so the tag is pinned to its commit.
+
+   Inside this repository, the nested calls (the combined workflow calling `ai-security-review.yml`, and the gate action) use `@main`, so they do not need a version bump on each release. Their commit is pinned in [`.github/workflows/actions.lock`](../.github/workflows/actions.lock). After changing a `uses:` line, update the lockfile in the same PR. The `verify-lockfile` check fails if it does not match.
 
 The standalone workflow accepts an optional `claude-model` input (default `claude-opus-5-5`), which it passes to the review action. The combined workflow uses that default.
 
