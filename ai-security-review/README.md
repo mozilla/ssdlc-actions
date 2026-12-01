@@ -97,29 +97,39 @@ sequenceDiagram
     GH-->>Repo: Findings appear as review comments on the PR
 ```
 
-The GitHub token is exchanged once per job, because Anthropic accepts each one only once. The resulting Anthropic token cannot be refreshed and lasts about 10 minutes at most, so a review that runs longer fails. The workflow never fails the PR because of findings. Every skip is written to the job summary. The detailed rules are in the next section.
+The GitHub token is exchanged once per job, because Anthropic accepts each one only once. The resulting Anthropic token cannot be refreshed and lasts about 10 minutes at most, so a review that runs longer fails. The workflow never fails the PR because of findings. Every skip by the gate is written to the job summary. The next section explains when a review runs.
 
 ## When does a review run?
 
-A review runs when a PR is opened, reopened or marked ready for review. Pushing more commits does **not** start another one. To request a new review, add the `ai-review` label to the PR. The gate removes the label so it can be applied again, and deletes the earlier inline findings when a new review will run. The label only re-runs the gate, so the rules below still apply. This requires the `ai-review` label to be created in each repository. Any other label is ignored by the gate.
+Two checks decide this, one after the other:
 
-Through the combined workflow, the AI job has its own `if`, so the AI review and the other two jobs start on different events:
+1. **The trigger decides _when_ the AI review job starts**, based on what just happened to the PR (opened, pushed to, labelled, …).
+2. **The gate decides _whether_ the PR is worth reviewing**, based on what the PR contains (who opened it, its labels, the files it changes).
 
-| Event | zizmor and Semgrep | AI review |
+A review runs only when both say yes. Every review that runs is the same full review of the diff.
+
+### 1. The trigger: when the AI job starts
+
+In the combined workflow, the trigger is the `if` on the `ai-security-review` job. It only affects the AI review, so zizmor and Semgrep still run on every event the caller sends:
+
+| Event | zizmor and Semgrep | AI review job |
 |---|---|---|
-| PR opened or reopened (not a draft) | run | runs |
+| PR opened or reopened (not a draft) | run | starts |
 | Draft PR opened or reopened | run | skipped |
-| Draft marked ready for review | run | runs |
+| Draft marked ready for review | run | starts |
 | Push to a PR (`synchronize`) | run | skipped |
-| `ai-review` label added (also on a draft) | run | runs |
+| `ai-review` label added (also on a draft) | run | starts |
 | Other label added | nothing starts (with the caller's optional `if`) | skipped |
 | Push to `main` | run | skipped |
 
-A draft is reviewed once, when it is marked ready, instead of on open and again on ready. Add `ai-review` to a draft for early feedback. Adding `ai-review` also re-runs zizmor and Semgrep, because they are part of the same workflow run.
+- **Drafts** are reviewed once, when they are marked ready. Add `ai-review` to a draft for early feedback.
+- **Pushes** do not start a new review. To request one after more commits, add the `ai-review` label. The gate removes the label so it can be applied again. Adding `ai-review` also re-runs zizmor and Semgrep, because they are part of the same workflow run.
 
-Through the standalone workflow, the AI review runs on every event the caller sends, including drafts when they are opened, and the gate rules below decide.
+In the standalone workflow there is no such `if`: the AI job starts on every event the caller sends, including drafts when they are opened, and only the gate decides.
 
-The central rules live in [`policy/default.yml`](policy/default.yml). They are applied in this order:
+### 2. The gate: whether the PR is reviewed
+
+The gate is the first job of the AI review. It applies the central rules in [`policy/default.yml`](policy/default.yml), in this order:
 
 1. **Always skipped:**
    - events other than `pull_request`
@@ -132,9 +142,20 @@ The central rules live in [`policy/default.yml`](policy/default.yml). They are a
 4. **Skipped** if the PR only changes documentation or test files. For renames, both the old and new paths count.
 5. Otherwise **reviewed**.
 
-The job summary always says which rule matched, or why the review was skipped. Repositories cannot change these rules. If the gate itself fails (for example, a GitHub API error), the review is skipped and a warning annotation appears on the PR's checks.
+The job summary always says which rule matched, or why the review was skipped. Repositories cannot change these rules. If the gate itself fails (for example, a GitHub API error), the review is skipped and a warning annotation appears on the PR's checks. When a new review will run, the gate first deletes the earlier inline findings.
 
-To opt a PR out, add the `skip-ai-review` label when the PR is created. A label added later does not remove a review that already ran. It only blocks later runs.
+To opt a PR out, add the `skip-ai-review` label when the PR is created, or open it as a draft, add the label, then mark it ready. A label added later does not remove a review that already ran. It only blocks later runs.
+
+### Reading the checks on a PR
+
+| What the checks show | What it means |
+|---|---|
+| `ai-security-review` skipped (one check) | The trigger skipped it, for example a push or a draft |
+| `ai-security-review / Gate` passed, `Claude security review` skipped | The gate skipped it. The Gate job summary says why |
+| `ai-security-review / Gate` and `Claude security review` passed | The PR was reviewed. Findings appear as inline comments |
+| `code-security-analysis` skipped (one check) | A label other than `ai-review` was added, and the caller's `if` stopped the whole run |
+
+Checks belong to a commit, not to a PR. Two PRs on the same commit show each other's runs.
 
 ## Trust assumptions: where this GH workflow can be used
 
