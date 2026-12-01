@@ -39,7 +39,7 @@ First check the [trust assumptions](#trust-assumptions-where-it-can-be-used). On
 3. **Make the Actions variables available** to the repository: `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID`. No secret is needed. They are set as organization variables with access limited to selected repositories, so onboarding a repository means adding it to that list. A reusable workflow reads `vars` from the calling repository, so variables defined only in this repository are not enough. Without them, the AI review fails at the Anthropic token exchange, while zizmor and Semgrep still run.
 4. **Create two labels** in the repository: `ai-review` (requests a new review) and `skip-ai-review` (opts a PR out). For example: `gh label create ai-review --color 0E8A16 --description "Request an AI security review"` and `gh label create skip-ai-review --color D93F0B --description "Skip the AI security review"`.
 5. **Add the caller workflow** to `.github/workflows/` in your repository.
-   - Standalone: copy [`workflow-templates/ai-security-review.yml`](../workflow-templates/ai-security-review.yml), and replace its `uses:` reference with a commit SHA of this repository.
+   - Standalone: there is no template. Call `.github/workflows/ai-security-review.yml` directly, with the standalone trigger types and the permissions above (`actions: read` is not needed).
    - Combined: copy [`workflow-templates/ssdlc-actions-private-repo.yml`](../workflow-templates/ssdlc-actions-private-repo.yml). It already has the permissions and trigger types above:
 
    ```yaml
