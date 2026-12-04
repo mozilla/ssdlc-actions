@@ -20,17 +20,19 @@
 # ---------------------
 #   - Branch/path filters are ignored by the required-workflow runner, so none
 #     are set here.
-#   - The `uses:` below must be the full `owner/repo@ref` form. A required
-#     workflow is fetched from this repo but executes in the *target* repo's
-#     context, so a relative `./.github/workflows/...` path would resolve
-#     against the repo being scanned and fail to find the file.
-#   - The `uses:` is pinned to a commit SHA. After changing the reusable
-#     workflow, bump this pin, merge, cut a new tag, and update `ref` in
-#     ssdlc.tf so the change rolls out deliberately.
+#   - The `uses:` below uses the self-referencing `$/` syntax. It loads the
+#     reusable workflow from the same repository and the same commit as this
+#     wrapper, with no checkout and no `@ref` (a ref suffix is not allowed).
+#     A required workflow is fetched from this repo but executes in the
+#     *target* repo's context, so a relative `./.github/workflows/...` path
+#     would resolve against the repo being scanned and fail to find the file.
+#     `$/` is not available on GitHub Enterprise Server.
+#   - Because wrapper and reusable workflow always come from the same commit,
+#     there is no SHA pin to bump. To roll out a change, merge it, cut a new
+#     tag, and update `ref` in ssdlc.tf so the change rolls out deliberately.
 #   - The AI security review job only exists in reusable-workflow commits from
-#     the AI-Security-Review-Updates work onward. The pin below must be bumped
-#     to a commit that contains it (not a v1.4 or earlier tag) or the extra
-#     permissions and `labeled` trigger have no effect.
+#     the AI-Security-Review-Updates work onward. Tag from a commit that
+#     contains it or the extra permissions and `labeled` trigger have no effect.
 #   - Mirrors `workflow-templates/ssdlc-actions-private-repo.yml`; keep the
 #     triggers and permissions in step with it.
 #   - The public wrapper is unchanged: the public reusable workflow has no AI
@@ -61,4 +63,4 @@ jobs:
       actions: read # zizmor
       id-token: write # AI security review: Anthropic Workload Identity Federation (OIDC)
       pull-requests: write # AI security review: gate comments and inline review comments
-    uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@fefef2fcb29fdf47eaf1fc7417d50adc0cd1b717
+    uses: $/.github/workflows/code-security-analysis-private-repo.yml
