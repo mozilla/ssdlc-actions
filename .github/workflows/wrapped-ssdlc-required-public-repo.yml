@@ -20,13 +20,16 @@
 # ---------------------
 #   - Branch/path filters are ignored by the required-workflow runner, so none
 #     are set here.
-#   - The `uses:` below must be the full `owner/repo@ref` form. A required
-#     workflow is fetched from this repo but executes in the *target* repo's
-#     context, so a relative `./.github/workflows/...` path would resolve
-#     against the repo being scanned and fail to find the file.
-#   - The `uses:` is pinned to a commit SHA. After changing the reusable
-#     workflow, bump this pin, merge, cut a new tag, and update `ref` in
-#     ssdlc.tf so the change rolls out deliberately.
+#   - The `uses:` below uses the self-referencing `$/` syntax. It loads the
+#     reusable workflow from the same repository and the same commit as this
+#     wrapper, with no checkout and no `@ref` (a ref suffix is not allowed).
+#     A required workflow is fetched from this repo but executes in the
+#     *target* repo's context, so a relative `./.github/workflows/...` path
+#     would resolve against the repo being scanned and fail to find the file.
+#     `$/` is not available on GitHub Enterprise Server.
+#   - Because wrapper and reusable workflow always come from the same commit,
+#     there is no SHA pin to bump. To roll out a change, merge it, cut a new
+#     tag, and update `ref` in ssdlc.tf so the change rolls out deliberately.
 #   - Keep in sync with `wrapped-ssdlc-required-private-repo.yml`.
 name: SSDLC Code Security Analysis
 
@@ -44,4 +47,4 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-public-repo.yml@fefef2fcb29fdf47eaf1fc7417d50adc0cd1b717
+    uses: $/.github/workflows/code-security-analysis-public-repo.yml
