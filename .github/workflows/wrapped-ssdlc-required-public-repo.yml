@@ -1,0 +1,47 @@
+# Required-workflow entrypoint for PUBLIC repos.
+#
+# What this file is for
+# ---------------------
+# This is a thin wrapper around `code-security-analysis-public-repo.yml`. It
+# exists because of a GitHub limitation: a workflow used as a "required
+# workflow" in an organization ruleset must be triggered by `pull_request`
+# and/or `merge_group`, and cannot be `workflow_call`-only. The real analysis
+# lives in the reusable workflow; this wrapper only supplies the trigger.
+#
+# How it is consumed
+# ------------------
+# Consuming repos do NOT copy this file. The org ruleset defined in
+# global-platform-admin (github/tf/mozilla/ssdlc.tf) points at this file by
+# path and ref, and GitHub runs it against every in-scope repo on pull
+# requests. Use `workflow-templates/ssdlc-actions-public-repo.yml` instead if
+# you want a per-repo workflow file.
+#
+# Notes for maintainers
+# ---------------------
+#   - Branch/path filters are ignored by the required-workflow runner, so none
+#     are set here.
+#   - The `uses:` below must be the full `owner/repo@ref` form. A required
+#     workflow is fetched from this repo but executes in the *target* repo's
+#     context, so a relative `./.github/workflows/...` path would resolve
+#     against the repo being scanned and fail to find the file.
+#   - The `uses:` is pinned to a commit SHA. After changing the reusable
+#     workflow, bump this pin, merge, cut a new tag, and update `ref` in
+#     ssdlc.tf so the change rolls out deliberately.
+#   - Keep in sync with `wrapped-ssdlc-required-private-repo.yml`.
+name: SSDLC Code Security Analysis
+
+on:
+  pull_request:
+  merge_group:
+
+permissions: {}
+
+jobs:
+  code-security-analysis:
+    # Called-workflow jobs can only be granted permissions the caller grants,
+    # so this must cover the union of the reusable workflow's job permissions.
+    # The public variant uploads SARIF results to GitHub code scanning.
+    permissions:
+      contents: read
+      security-events: write
+    uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-public-repo.yml@fefef2fcb29fdf47eaf1fc7417d50adc0cd1b717
