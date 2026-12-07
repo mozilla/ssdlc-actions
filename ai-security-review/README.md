@@ -62,12 +62,12 @@ First check the [trust assumptions](#trust-assumptions-where-it-can-be-used). On
          actions: read # zizmor
          id-token: write # Anthropic Workload Identity Federation (OIDC)
          pull-requests: write # gate comments and inline review comments
-       uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@v1.4 # latest release
+       uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@main
    ```
 
    The caller's `if` applies to the whole called workflow, so it can only start or skip all three jobs together. The AI-only rules (skip pushes and drafts on open) live on the AI job inside the combined workflow, so do not move them to the caller.
 
-6. **Reference the latest release tag** (for example `@v1.4`), not a commit SHA or `main`. Every merge to `main` in this repository is released as a new tag, and Dependabot (`github-actions` ecosystem) opens a PR in your repository to bump it. If your repository uses a GitHub Actions lockfile (`actions.lock`), run `gh actions-lock` after adding the caller so the tag is pinned to its commit.
+6. **Reference `@main`.** The security scans are managed centrally through a GitHub organization ruleset (required workflow). This caller is only for teams that want to try the scans on a repository the ruleset does not cover. If your repository uses a GitHub Actions lockfile (`actions.lock`), run `gh actions-lock` after adding the caller so `main` is pinned to its commit.
 
    Inside this repository, the nested calls (the combined workflow calling `ai-security-review.yml`, and the gate action) use `@main`, so they do not need a version bump on each release. Their commit is pinned in [`.github/workflows/actions.lock`](../.github/workflows/actions.lock). After changing a `uses:` line, update the lockfile in the same PR. The `verify-lockfile` check fails if it does not match.
 
