@@ -33,7 +33,7 @@ jobs:
 
       - name: Github actions security analysis using zizmor
         if: ${{ steps.github-actions-check.outputs.can-run-zizmor == 'true' }}
-        uses: zizmorcore/zizmor-action@v0.8.1
+        uses: zizmorcore/zizmor-action@v0.9.2
         with:
           advanced-security: true
           min-severity: high
@@ -78,7 +78,7 @@ jobs:
 
       - name: Upload Semgrep SARIF to GitHub code scanning
         if: ${{ always() && hashFiles('semgrep.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@v4.39.1
+        uses: github/codeql-action/upload-sarif@v4.39.4
         with:
           sarif_file: semgrep.sarif
           category: semgrep

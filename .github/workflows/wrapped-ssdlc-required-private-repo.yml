@@ -1,0 +1,66 @@
+# Required-workflow entrypoint for PRIVATE and INTERNAL repos.
+#
+# What this file is for
+# ---------------------
+# This is a thin wrapper around `code-security-analysis-private-repo.yml`. It
+# exists because of a GitHub limitation: a workflow used as a "required
+# workflow" in an organization ruleset must be triggered by `pull_request`
+# and/or `merge_group`, and cannot be `workflow_call`-only. The real analysis
+# lives in the reusable workflow; this wrapper only supplies the trigger.
+#
+# How it is consumed
+# ------------------
+# Consuming repos do NOT copy this file. The org ruleset defined in
+# global-platform-admin (github/tf/mozilla/ssdlc.tf) points at this file by
+# path and ref, and GitHub runs it against every in-scope repo on pull
+# requests. Use `workflow-templates/ssdlc-actions-private-repo.yml` instead if
+# you want a per-repo workflow file.
+#
+# Notes for maintainers
+# ---------------------
+#   - Branch/path filters are ignored by the required-workflow runner, so none
+#     are set here.
+#   - The `uses:` below uses the self-referencing `$/` syntax. It loads the
+#     reusable workflow from the same repository and the same commit as this
+#     wrapper, with no checkout and no `@ref` (a ref suffix is not allowed).
+#     A required workflow is fetched from this repo but executes in the
+#     *target* repo's context, so a relative `./.github/workflows/...` path
+#     would resolve against the repo being scanned and fail to find the file.
+#     `$/` is not available on GitHub Enterprise Server.
+#   - Because wrapper and reusable workflow always come from the same commit,
+#     there is no SHA pin to bump. To roll out a change, merge it, cut a new
+#     tag, and update `ref` in ssdlc.tf so the change rolls out deliberately.
+#   - The AI security review job only exists in reusable-workflow commits from
+#     the AI-Security-Review-Updates work onward. Tag from a commit that
+#     contains it or the extra permissions and `labeled` trigger have no effect.
+#   - Mirrors `workflow-templates/ssdlc-actions-private-repo.yml`; keep the
+#     triggers and permissions in step with it.
+#   - The public wrapper is unchanged: the public reusable workflow has no AI
+#     review job.
+name: SSDLC Code Security Analysis
+
+on:
+  pull_request:
+    # Keep `synchronize` so zizmor and Semgrep scan every push to a PR. The AI
+    # security review runs only when a PR is opened, reopened or marked ready for
+    # review, or when the `ai-review` label is added. Add `skip-ai-review` to opt
+    # a PR out. Create both labels in each in-scope repository.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  merge_group:
+
+permissions: {}
+
+jobs:
+  code-security-analysis:
+    # Do not start a run for labels other than `ai-review`. Without it, any other
+    # label reruns zizmor and Semgrep (the AI review still skips). `merge_group`
+    # events have no `action`, so they pass this condition.
+    if: github.event.action != 'labeled' || github.event.label.name == 'ai-review'
+    # Called-workflow jobs can only be granted permissions the caller grants,
+    # so this must cover the union of the reusable workflow's job permissions.
+    permissions:
+      contents: read
+      actions: read # zizmor
+      id-token: write # AI security review: Anthropic Workload Identity Federation (OIDC)
+      pull-requests: write # AI security review: gate comments and inline review comments
+    uses: $/.github/workflows/code-security-analysis-private-repo.yml
