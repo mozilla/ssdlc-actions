@@ -69,7 +69,7 @@ First check the [trust assumptions](#trust-assumptions-where-it-can-be-used). On
 
 6. **Reference `@main`.** The security scans are managed centrally through a GitHub organization ruleset (required workflow). This caller is only for teams that want to try the scans on a repository the ruleset does not cover. If your repository uses a GitHub Actions lockfile (`actions.lock`), run `gh actions-lock` after adding the caller so `main` is pinned to its commit.
 
-   Inside this repository, the nested calls (the combined workflow calling `ai-security-review.yml`, and the gate action) use `@main`, so they do not need a version bump on each release. Their commit is pinned in [`.github/workflows/actions.lock`](../.github/workflows/actions.lock). After changing a `uses:` line, update the lockfile in the same PR. The `verify-lockfile` check fails if it does not match.
+   Inside this repository, the nested calls (the combined workflow calling `ai-security-review.yml`, and the gate action) use the `$/` self-reference, which loads them from the same commit as the caller, so they need no ref or version bump. Third-party actions are pinned in [`.github/workflows/actions.lock`](../.github/workflows/actions.lock). After changing a `uses:` line, update the lockfile in the same PR. The `verify-lockfile` check fails if it does not match.
 
 The standalone workflow accepts an optional `claude-model` input (default `claude-opus-5-5`), which it passes to the review action. The combined workflow uses that default.
 

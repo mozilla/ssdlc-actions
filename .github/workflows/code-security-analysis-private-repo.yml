@@ -102,5 +102,5 @@ jobs:
       contents: read
       id-token: write # Anthropic Workload Identity Federation (OIDC)
       pull-requests: write # gate comments and inline review comments
-    # The commit for `main` is pinned in actions.lock, like the other actions here.
-    uses: mozilla/ssdlc-actions/.github/workflows/ai-security-review.yml@main
+    # `$/` loads the workflow from this repository at the same commit as this file.
+    uses: $/.github/workflows/ai-security-review.yml
