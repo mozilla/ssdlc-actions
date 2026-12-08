@@ -29,7 +29,7 @@ jobs:
     steps:
       - name: Decide whether to run an AI scan
         id: gate
-        uses: mozilla/ssdlc-actions/ai-security-review/gate@main
+        uses: mozilla/ssdlc-actions/ai-security-review/gate@v1.6
 
   review:
     name: Claude security review

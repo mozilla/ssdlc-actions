@@ -20,15 +20,16 @@
 # ---------------------
 #   - Branch/path filters are ignored by the required-workflow runner, so none
 #     are set here.
-#   - The `uses:` below is an explicit `mozilla/ssdlc-actions/...@main`
+#   - The `uses:` below is an explicit `mozilla/ssdlc-actions/...@<tag>`
 #     reference. A required workflow is fetched from this repo but executes in
 #     the *target* repo's context, so a relative `./.github/workflows/...`
 #     path (or a `$/` self-reference) would resolve against the repo being
 #     scanned and fail with "workflow was not found".
-#   - Because the reference is `@main`, a merge to main changes the reusable
-#     workflow for every in-scope repo immediately, regardless of the `ref`
-#     the ruleset in ssdlc.tf uses for this wrapper. Pin to a tag or SHA if
-#     you need a staged rollout.
+#   - The tag in `uses:` is the version of the reusable workflow that runs.
+#     To roll out a change, merge it, cut a new tag, bump the tag here and
+#     in the nested references (see `grep -rn 'ssdlc-actions/.*@v'`), run
+#     `gh actions-lock`, then update `ref` in ssdlc.tf. zizmor requires a
+#     hash pin by default, so a tag may need a policy or SHA (`@<sha> # v1.x`).
 #   - The AI security review job only exists in reusable-workflow commits from
 #     the AI-Security-Review-Updates work onward. Tag from a commit that
 #     contains it or the extra permissions and `labeled` trigger have no effect.
@@ -62,4 +63,4 @@ jobs:
       actions: read # zizmor
       id-token: write # AI security review: Anthropic Workload Identity Federation (OIDC)
       pull-requests: write # AI security review: gate comments and inline review comments
-    uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@main
+    uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@v1.6

@@ -103,4 +103,4 @@ jobs:
       id-token: write # Anthropic Workload Identity Federation (OIDC)
       pull-requests: write # gate comments and inline review comments
     # Explicit reference: a relative path would resolve against the scanned repo.
-    uses: mozilla/ssdlc-actions/.github/workflows/ai-security-review.yml@main
+    uses: mozilla/ssdlc-actions/.github/workflows/ai-security-review.yml@v1.6
