@@ -1,8 +1,8 @@
 name: SSDLC Code Security Analysis
 description: |
   Workflow file for running code security analysis actions on private and
-  internal repos. Runs zizmor (GitHub Actions security) and Semgrep CE
-  (application source security). Findings surface as workflow annotations on
+  internal repos. Runs zizmor (GitHub Actions security), Semgrep CE
+  (application source security) and an AI security review (Claude). Findings surface as workflow annotations on
   the PR diff and in the job log. The job always passes regardless of findings;
   blocking is enforced at the org-ruleset / branch-protection layer, not here.
 
@@ -82,3 +82,25 @@ jobs:
             --metrics=off \
             --disable-version-check \
             . || true
+
+  # Runs in parallel with zizmor and semgrep. There is deliberately no input to
+  # disable it: PR authors opt out with the `skip-ai-review` label and request a
+  # rescan with the `ai-review` label (see ai-security-review/policy/default.yml,
+  # enforced by the reusable workflow's gate). The caller must grant the
+  # permissions the nested jobs request, or the workflow fails to start.
+  ai-security-review:
+    # The AI review has its own triggers, separate from zizmor and semgrep: a
+    # non-draft PR that is opened or reopened, a draft marked ready for review, or
+    # the `ai-review` label (also on a draft, for early feedback). Draft PRs on
+    # open, pushes to a PR (`synchronize`), other labels and non-PR events skip it.
+    if: >-
+      github.event_name == 'pull_request' &&
+      ((contains(fromJSON('["opened","reopened"]'), github.event.action) && github.event.pull_request.draft == false) ||
+      github.event.action == 'ready_for_review' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'ai-review'))
+    permissions:
+      contents: read
+      id-token: write # Anthropic Workload Identity Federation (OIDC)
+      pull-requests: write # gate comments and inline review comments
+    # `$/` loads the workflow from this repository at the same commit as this file.
+    uses: $/.github/workflows/ai-security-review.yml

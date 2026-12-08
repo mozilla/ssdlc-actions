@@ -5,13 +5,22 @@ on:
     branches: ["main"] # TODO: update to use the default branch
   pull_request:
     branches: ["main"] # TODO: update to use the default branch
+    # Keep `synchronize` so zizmor and Semgrep scan every push to a PR. The AI
+    # security review runs only when a PR is opened, reopened or marked ready for
+    # review, or when the `ai-review` label is added. Add `skip-ai-review` to opt
+    # a PR out. Create both labels in your repository.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions: {}
 
 jobs:
   code-security-analysis:
+    # Optional: do not start a run for labels other than `ai-review`. Without it,
+    # any other label reruns zizmor and Semgrep (the AI review still skips).
+    if: github.event.action != 'labeled' || github.event.label.name == 'ai-review'
     permissions:
       contents: read
-      actions: read
-    uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@792c5a3116d0d279cb92f712058eb0176b33e967 # TODO: update to the latest hash
-
+      actions: read # zizmor
+      id-token: write # AI security review: Anthropic Workload Identity Federation (OIDC)
+      pull-requests: write # AI security review: gate comments and inline review comments
+    uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@main
