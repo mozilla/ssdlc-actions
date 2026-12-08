@@ -102,5 +102,5 @@ jobs:
       contents: read
       id-token: write # Anthropic Workload Identity Federation (OIDC)
       pull-requests: write # gate comments and inline review comments
-    # `$/` loads the workflow from this repository at the same commit as this file.
-    uses: $/.github/workflows/ai-security-review.yml
+    # Explicit reference: a relative path would resolve against the scanned repo.
+    uses: mozilla/ssdlc-actions/.github/workflows/ai-security-review.yml@main
