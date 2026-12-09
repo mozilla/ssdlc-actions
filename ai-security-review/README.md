@@ -24,6 +24,22 @@ The public-repository workflow (`code-security-analysis-public-repo.yml`) does n
 
 First check the [trust assumptions](#trust-assumptions-where-it-can-be-used). Only onboard a repository where every author who can open a same-repo pull request is trusted.
 
+### Through the organization ruleset
+
+In the `mozilla` organization, the AI review runs through an organization ruleset (required workflow) on private and internal repositories, together with zizmor and Semgrep. You do not add a workflow file or the Anthropic variables. A repository admin does the following:
+
+1. **Set the `ssdlc-opt-in` custom property to `true`** under **Settings → Custom properties**. This is a custom property, not a label. Set it to `false` to turn the analysis off.
+2. **Create the two labels:** `ai-review` (requests a new review) and `skip-ai-review` (opts a PR out).
+
+   ```bash
+   gh label create ai-review --color 0E8A16 --description "Request an AI security review"
+   gh label create skip-ai-review --color D93F0B --description "Skip the AI security review"
+   ```
+
+### With a caller workflow
+
+Only for a repository the ruleset does not cover.
+
 1. **Grant the caller the permissions the workflow needs.** GitHub rejects the run at startup if the calling job grants less than any nested job requests.
 
    | Permission | Needed by |
