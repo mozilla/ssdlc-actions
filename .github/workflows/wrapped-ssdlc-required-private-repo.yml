@@ -61,4 +61,4 @@ jobs:
       actions: read # zizmor
       id-token: write # AI security review: Anthropic Workload Identity Federation (OIDC)
       pull-requests: write # AI security review: gate comments and inline review comments
-    uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@7b5867a9d553fdf3b0a1a2d447ce59be1321485a # v1.6
+    uses: mozilla/ssdlc-actions/.github/workflows/code-security-analysis-private-repo.yml@6b054c77d84f18fe235251d4cbf00342eb215af0 # v1.7
